@@ -1,0 +1,1 @@
+we can use both v6 and v7 networks for RL model. 2026/12/12-updated

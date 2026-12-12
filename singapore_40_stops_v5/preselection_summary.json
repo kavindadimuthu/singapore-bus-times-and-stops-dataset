@@ -1,0 +1,13 @@
+{
+  "original_physical_stops": 5210,
+  "accepted_pairs": 1653,
+  "merged_directed_links": 4819,
+  "edge_mode": "observed_reciprocal_corridors",
+  "citywide_direct_reciprocal_edges": 2004,
+  "citywide_contracted_reciprocal_edges": 231,
+  "citywide_assumed_reverse_edges": 0,
+  "one_way_links_excluded": 349,
+  "largest_component": 1634,
+  "max_skipped_stops": 2,
+  "max_link_km": 2.0
+}
