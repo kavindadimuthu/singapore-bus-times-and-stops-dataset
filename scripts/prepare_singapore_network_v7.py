@@ -349,7 +349,7 @@ def select_network(graph,demand,peak,nodes,idx,args):
     for ids,r in candidates.items():
         r['requested_for_export']=r['candidate_id'] in requested
     table=pd.DataFrame(candidates.values()).sort_values(['selected','score'],ascending=False)
-    out=Path(args.output)
+    out = Path(args.output) / 'reports'
     table.to_csv(out/'candidate_metrics.csv',index=False)
     records={str(r['candidate_id']):dict(r,merged_node_codes=[nodes[i] for i in ids]) for ids,r in candidates.items()}
     (out/'candidate_catalog.json').write_text(json.dumps(records,indent=2),encoding='utf-8')
@@ -396,7 +396,7 @@ def round_cube(raw,decimals):
     return units if decimals==0 else units/factor
 
 
-def export(args,stops,mapping,pairs,candidates,graph,selected,internal,meta):
+def export(args,stops,mapping,pairs,graph,selected,internal,meta):
     n=len(selected); sub=graph.subgraph(selected)
     if n!=args.size or not nx.is_connected(sub): raise RuntimeError('Invalid final graph.')
     local={u:i+1 for i,u in enumerate(selected)}
@@ -413,6 +413,8 @@ def export(args,stops,mapping,pairs,candidates,graph,selected,internal,meta):
     if not np.isclose(cube.sum(),internal,rtol=0,atol=1e-5): raise RuntimeError('Selected monthly demand totals mismatch.')
     raw=cube/args.days; rounded=round_cube(raw,args.decimals)
     out=Path(args.output); folder=out/'hourly_od'; folder.mkdir(parents=True,exist_ok=True)
+    reports = out / 'reports'
+    reports.mkdir(exist_ok=True)
     mapping_rows=[]; stop_rows=[]
     for i in range(1,n+1):
         codes=sorted(members[i]); rows=stops.loc[codes]
@@ -429,21 +431,16 @@ def export(args,stops,mapping,pairs,candidates,graph,selected,internal,meta):
         audit.append(dict(from_stop=i,to_stop=j,merged_code_a=a,merged_code_b=b,**d))
     edge_df=pd.DataFrame(edge_rows).sort_values(['from_stop','to_stop'])
     edge_df.to_csv(out/'road_network.csv',index=False)
-    edge_df.to_csv(out/'network.csv',index=False)
-    reverse=edge_df.rename(columns={'from_stop':'to_stop','to_stop':'from_stop'})[edge_df.columns]
-    pd.concat([edge_df,reverse],ignore_index=True).sort_values(['from_stop','to_stop']).to_csv(out/'road_network_bidirectional.csv',index=False)
-    pd.DataFrame(audit).to_csv(out/'edge_audit.csv',index=False)
+    pd.DataFrame(audit).to_csv(reports/'edge_audit.csv',index=False)
     cols=['stop_a','stop_b','road_name','description_a','description_b','separation_m','reverse_flanks','shared_opposite_services','name_similarity','score','heading_similarity','alignment_services']
     selected_pairs=[dict(c,stop_id=stop_lookup[c['stop_a']]) for c in pairs if c['stop_a'] in stop_lookup]
-    pd.DataFrame(selected_pairs,columns=['stop_id']+cols).to_csv(out/'selected_stop_pairs.csv',index=False)
-    accepted={(c['stop_a'],c['stop_b']) for c in pairs}
-    pd.DataFrame([dict(c,accepted=(c['stop_a'],c['stop_b']) in accepted) for c in candidates],columns=cols+['accepted']).to_csv(out/'pairing_audit.csv',index=False)
+    pd.DataFrame(selected_pairs,columns=['stop_id']+cols).to_csv(reports/'selected_stop_pairs.csv',index=False)
     for h in range(24):
         pd.DataFrame(rounded[h],columns=range(1,n+1)).to_csv(folder/f'od_{h:02d}.csv',index=False,float_format=f'%.{args.decimals}f')
     totals=raw.sum(axis=(1,2)); output_totals=rounded.sum(axis=(1,2))
     off=~np.eye(n,dtype=bool)
-    pd.DataFrame([dict(hour=h,stop_id=i+1,outgoing=float(rounded[h,i,:].sum()),incoming=float(rounded[h,:,i].sum()),positive_outgoing_pairs=int((rounded[h,i,:]>0).sum()),positive_incoming_pairs=int((rounded[h,:,i]>0).sum())) for h in range(24) for i in range(n)]).to_csv(out/'node_hourly_demand.csv',index=False,float_format='%.2f')
-    pd.DataFrame(dict(hour=range(24),monthly_trips=cube.sum(axis=(1,2)).astype(np.int64),average_daily_trips=totals,exported_od_trips=output_totals,rounding_difference=output_totals-totals,excluded_intra_node_monthly_trips=intra.astype(np.int64),positive_cells=(rounded>0).sum(axis=(1,2)),zero_pair_percent=100*(rounded[:,off]==0).mean(axis=1),meaningful_pair_percent=100*(rounded[:,off]>=args.min_pair_demand).mean(axis=1))).to_csv(out/'hourly_summary.csv',index=False,float_format='%.8f')
+    pd.DataFrame([dict(hour=h,stop_id=i+1,outgoing=float(rounded[h,i,:].sum()),incoming=float(rounded[h,:,i].sum()),positive_outgoing_pairs=int((rounded[h,i,:]>0).sum()),positive_incoming_pairs=int((rounded[h,:,i]>0).sum())) for h in range(24) for i in range(n)]).to_csv(reports/'node_hourly_demand.csv',index=False,float_format='%.2f')
+    pd.DataFrame(dict(hour=range(24),monthly_trips=cube.sum(axis=(1,2)).astype(np.int64),average_daily_trips=totals,exported_od_trips=output_totals,rounding_difference=output_totals-totals,excluded_intra_node_monthly_trips=intra.astype(np.int64),positive_cells=(rounded>0).sum(axis=(1,2)),zero_pair_percent=100*(rounded[:,off]==0).mean(axis=1),meaningful_pair_percent=100*(rounded[:,off]>=args.min_pair_demand).mean(axis=1))).to_csv(reports/'hourly_summary.csv',index=False,float_format='%.8f')
     summary=dict(month=args.month,day_type=args.day_type,days=args.days,stops=n,physical_stops=len(stop_lookup),paired_nodes=len(selected_pairs),singleton_nodes=n-len(selected_pairs),undirected_edges=sub.number_of_edges(),directed_edges_if_expanded=2*sub.number_of_edges(),connected=True,graph_reachability_percent=100.0,internal_monthly_trips=internal,average_daily_trips=float(raw.sum()),exported_daily_trips=float(rounded.sum()),excluded_selected_intra_node_monthly_trips=float(intra.sum()),od_decimal_places=args.decimals,positive_od_cells_rounded_to_zero=int(((raw>0)&(rounded==0)).sum()),max_hourly_rounding_error=float(np.max(np.abs(output_totals-totals))),assumed_speed_kmh=args.speed,minimum_estimated_travel_time_min=.1,pair_radius_m=args.pair_radius,alignment_window=args.alignment_window,min_heading=args.min_heading,name_similarity_threshold=args.name_similarity,match_margin=args.match_margin,**meta)
     summary.update({f'selected_{kind}_edges':sum(d['edge_status']==kind for _,_,d in sub.edges(data=True)) for kind in ('direct_reciprocal','contracted_reciprocal','assumed_reverse')})
     (out/'network_summary.json').write_text(json.dumps(summary,indent=2),encoding='utf-8')
@@ -483,7 +480,7 @@ def main():
     mapping,pairs,candidates=match_stops(stops,pos,route_rows,edges,a)
     graph,edge_stats=reciprocal_graph(mapping,route_rows,pos,a)
     # Save diagnostics even when a 40-node component cannot be found.
-    audit=Path(a.output); audit.mkdir(parents=True,exist_ok=True)
+    audit = Path(a.output) / 'reports'; audit.mkdir(parents=True,exist_ok=True)
     accepted={(c['stop_a'],c['stop_b']) for c in pairs}
     pd.DataFrame([dict(c,accepted=(c['stop_a'],c['stop_b']) in accepted) for c in candidates]).to_csv(audit/'pairing_audit.csv',index=False)
     pd.DataFrame([dict(node_a=u,node_b=v,**d) for u,v,d in graph.edges(data=True)]).to_csv(audit/'citywide_edge_audit.csv',index=False)
@@ -503,8 +500,8 @@ def main():
         local_args=argparse.Namespace(**vars(a)); local_args.output=str(folder)
         meta=dict(original_physical_stops=len(stops),original_directed_links=len(edges),citywide_merged_nodes=len(graph),citywide_accepted_pairs=len(pairs),citywide_pair_candidates=len(candidates),citywide_undirected_edges=graph.number_of_edges(),candidate_networks=num_candidates,exported_candidate_id=cid,selection_comparison=comparison,**stats,**edge_stats,**od_stats)
         print(f'Exporting candidate {cid} ({comparison["selected"]["daily_trips"]:,.2f} average daily trips)',flush=True)
-        export(local_args,stops,mapping,pairs,candidates,graph,selected,internal,meta)
-        (folder/'selection_comparison.json').write_text(json.dumps(comparison,indent=2),encoding='utf-8')
+        export(local_args,stops,mapping,pairs,graph,selected,internal,meta)
+        (folder/'reports'/'selection_comparison.json').write_text(json.dumps(comparison,indent=2),encoding='utf-8')
         exported.append(dict(candidate_id=cid,folder=folder.name,metrics=comparison['selected']))
     (root/'export_manifest.json').write_text(json.dumps(exported,indent=2),encoding='utf-8')
     print('Exported candidate folders:', ', '.join(x['folder'] for x in exported),flush=True)

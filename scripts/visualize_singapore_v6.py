@@ -16,8 +16,11 @@ def read_data(folder):
     stops = pd.read_csv(folder/'bus_stops.csv', dtype={'BusStopCode':str,'member_stop_codes':str}, keep_default_na=False).sort_values('stop_id')
     members = pd.read_csv(folder/'stop_mapping.csv', dtype={'BusStopCode':str}, keep_default_na=False).sort_values(['stop_id','BusStopCode'])
     edges = pd.read_csv(folder/'road_network.csv')
-    audit = pd.read_csv(folder/'edge_audit.csv', keep_default_na=False)
-    pairs = pd.read_csv(folder/'selected_stop_pairs.csv', dtype={'stop_a':str,'stop_b':str}, keep_default_na=False)
+    reports = folder / 'reports'
+    if not reports.is_dir():
+        reports = folder
+    audit = pd.read_csv(reports/'edge_audit.csv', keep_default_na=False)
+    pairs = pd.read_csv(reports/'selected_stop_pairs.csv', dtype={'stop_a':str,'stop_b':str}, keep_default_na=False)
     n = len(stops); ids = list(range(1,n+1))
     if n<2 or stops.stop_id.tolist()!=ids: raise ValueError('Expected logical IDs 1..N.')
     if members.BusStopCode.duplicated().any() or members.groupby('stop_id').size().to_dict()!={i:2 for i in ids} or sorted(pairs.stop_id.tolist())!=ids:
@@ -50,7 +53,7 @@ def read_data(folder):
         if not np.isfinite(mat).all() or (mat<0).any() or np.diag(mat).any(): raise ValueError(f'Invalid OD values at {h:02d}:00.')
         cube.append(mat)
     cube=np.stack(cube)
-    summary=pd.read_csv(folder/'hourly_summary.csv').sort_values('hour')
+    summary=pd.read_csv(reports/'hourly_summary.csv').sort_values('hour')
     if summary.hour.tolist()!=list(range(24)) or not np.allclose(summary.exported_od_trips,cube.sum(axis=(1,2)),rtol=0,atol=1e-5): raise ValueError('Hourly OD totals mismatch.')
     meta=json.loads((folder/'network_summary.json').read_text(encoding='utf-8'))
     if meta['stops']!=n or meta['physical_stops']!=len(members) or meta['undirected_edges']!=len(edges) or not np.isclose(meta['exported_daily_trips'],cube.sum(),rtol=0,atol=1e-5): raise ValueError('Network summary mismatch.')
@@ -123,7 +126,7 @@ def main():
     if not hasattr(go,'Scattermap'): p.error('Install Plotly >= 6.0 for optional street map support.')
     data=read_data(a.data)
     encoded=json.dumps(data,ensure_ascii=True,allow_nan=False,separators=(',',':')).replace('<','\\u003c')
-    output=a.output or a.data/'network_od_dashboard.html'
+    output=a.output or a.data/'visualizations'/'network_od_dashboard.html'
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(HTML.replace('__DATA__',encoded).replace('__PLOTLY__',get_plotlyjs()),encoding='utf-8')
     print(f"Validated: {len(data['nodes'])} logical nodes, {len(data['physical'])} physical stops, {len(data['edges'])} bidirectional edges, 24 OD matrices.")
