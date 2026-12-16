@@ -1,5 +1,5 @@
 """Inspect the V7 Mandl-style network and hourly OD matrices in one HTML dashboard.
-Usage: python visualize_singapore_v7.py --data singapore_40_stops_v7
+Usage: python scripts/visualize_singapore_v7.py
 Install: pip install pandas numpy networkx "plotly>=6.0"
 """
 import argparse
@@ -116,7 +116,8 @@ render();
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--data',type=Path,default=Path('singapore_40_stops_v7'))
+    processed = Path(__file__).resolve().parents[1] / 'data' / 'processed'
+    p.add_argument('--data', type=Path, default=processed / 'singapore_40_stops_v7')
     p.add_argument('--output',type=Path,default=None,help='Custom HTML filename (single candidate only).')
     p.add_argument('--candidate-id','--candidate-ids',nargs='+',type=int,default=None,help='Candidate IDs to visualize; omit to render all exported candidates.')
     a=p.parse_args()

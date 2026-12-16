@@ -1,5 +1,5 @@
 """Inspect the V6 Mandl-style network and hourly OD matrices in one HTML dashboard.
-Usage: python visualize_singapore_v6.py --data singapore_40_stops_v6
+Usage: python scripts/visualize_singapore_v6.py
 Install: pip install pandas numpy networkx "plotly>=6.0"
 """
 import argparse
@@ -116,7 +116,8 @@ render();
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--data',type=Path,default=Path('singapore_40_stops_v6'))
+    processed = Path(__file__).resolve().parents[1] / 'data' / 'processed'
+    p.add_argument('--data', type=Path, default=processed / 'singapore_40_stops_v6')
     p.add_argument('--output',type=Path,default=None)
     a=p.parse_args()
     if not hasattr(go,'Scattermap'): p.error('Install Plotly >= 6.0 for optional street map support.')

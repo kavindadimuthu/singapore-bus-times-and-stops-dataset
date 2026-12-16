@@ -167,10 +167,12 @@ $('search').oninput=()=>{servicesList();directionsList();render();};$('service')
 
 
 def main():
+    root = Path(__file__).resolve().parents[1]
+    raw = root / 'data' / 'raw'
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--stops', default='bus_stops.csv')
-    parser.add_argument('--routes', default='bus_routes.csv')
-    parser.add_argument('--output', default='singapore_full_network_v3.html')
+    parser.add_argument('--stops', default=raw / 'bus_stops.csv')
+    parser.add_argument('--routes', default=raw / 'bus_routes.csv')
+    parser.add_argument('--output', default=root / 'visualizations' / 'singapore_full_network_v3.html')
     args = parser.parse_args()
     data = build_data(args.stops, args.routes)
     encoded = json.dumps(data, ensure_ascii=True, separators=(',', ':')).replace('<', '\\u003c')

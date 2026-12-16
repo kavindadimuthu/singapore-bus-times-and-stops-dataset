@@ -1,6 +1,6 @@
 """LTA -> Mandl-style graph: exactly two physical stops per logical node.
 Match reverse route sequences, then keep only observed two-way route links.
-Usage: python prepare_singapore_network_v7.py --days 22 --candidate-id 4 81
+Usage: python scripts/prepare_singapore_network_v7.py --days 22 --candidate-id 81
 V6 candidate generation is unchanged. IDs are local to the input data and selection configuration.
 """
 import argparse
@@ -452,10 +452,15 @@ def export(args,stops,mapping,pairs,candidates,graph,selected,internal,meta):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--stops',default='bus_stops.csv'); p.add_argument('--routes',default='bus_routes.csv'); p.add_argument('--od',default='origin_destination_bus_202609.csv')
+    data = Path(__file__).resolve().parents[1] / 'data'
+    raw = data / 'raw'
+    p.add_argument('--stops', default=raw / 'bus_stops.csv')
+    p.add_argument('--routes', default=raw / 'bus_routes.csv')
+    p.add_argument('--od', default=raw / 'origin_destination_bus_202609.csv')
     p.add_argument('--month',default='2026-09'); p.add_argument('--day-type',default='WEEKDAY',type=str.upper); p.add_argument('--days',type=int,required=True,help='Actual count of days included in monthly day-type aggregate')
     p.add_argument('--size',type=int,default=40); p.add_argument('--seeds',type=int,default=100); p.add_argument('--pair-radius',type=float,default=150); p.add_argument('--context-radius',type=float,default=150,help=argparse.SUPPRESS); p.add_argument('--name-similarity',type=float,default=.65); p.add_argument('--match-margin',type=float,default=.15)
-    p.add_argument('--speed',type=float,default=20); p.add_argument('--decimals',type=int,choices=[0,2],default=2); p.add_argument('--chunksize',type=int,default=100000); p.add_argument('--output',default='singapore_40_stops_v7')
+    p.add_argument('--speed',type=float,default=20); p.add_argument('--decimals',type=int,choices=[0,2],default=2); p.add_argument('--chunksize',type=int,default=100000)
+    p.add_argument('--output', default=data / 'processed' / 'singapore_40_stops_v7')
     p.add_argument('--max-skipped-stops',type=int,default=2,help='Maximum unpaired stops contracted per observed directional link; 0 requires consecutive physical stops.')
     p.add_argument('--max-link-km',type=float,default=2.0)
     p.add_argument('--alignment-window',type=int,default=5)
