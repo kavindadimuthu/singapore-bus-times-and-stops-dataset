@@ -64,18 +64,8 @@ def read_data(folder):
     return dict(topology={str(i):[float(x) for x in layout[i]] for i in ids},nodes=[dict(id=int(r.stop_id),lat=float(r.Latitude),lon=float(r.Longitude),codes=r.member_stop_codes,name=r.Description,road=r.RoadName,separation=float(pairs.loc[pairs.stop_id==r.stop_id,'separation_m'].iloc[0])) for r in stops.itertuples()],physical=[dict(id=int(r.stop_id),code=r.BusStopCode,lat=float(r.Latitude),lon=float(r.Longitude),name=r.Description) for r in members.itertuples()],edges=edge_records,od=cube.tolist(),meta=meta)
 
 
-HTML=r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Singapore Peak OD Coverage | Network and OD explorer</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172b3e;font:14px system-ui,sans-serif}header{padding:24px;background:#17374a;color:white}h1{font-size:25px;margin:0 0 5px}h2{font-size:19px;margin:0 0 8px}main{max-width:1450px;margin:auto;padding:18px}.panel{background:white;border:1px solid #dbe4eb;border-radius:12px;padding:16px;margin-bottom:16px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.stat{padding:12px;border:1px solid #dce5ec;border-radius:8px}.stat b{font-size:23px;display:block}label{display:flex;gap:5px;flex-direction:column;font-weight:600}select,button{font:inherit;padding:8px;border:1px solid #b4c4d0;border-radius:6px;background:white;color:#172b3e}button{cursor:pointer}button:hover{background:#e9f2f9}.controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px}.check{flex-direction:row;align-items:center;font-weight:400;padding:8px 0}.plots{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}.plot{height:610px;width:100%}p,.note{color:#526879;line-height:1.5;margin:6px 0 12px}header p{color:#d4e4ef;margin:0}table{border-collapse:collapse;width:100%}th,td{padding:9px;text-align:left;border-bottom:1px solid #e4ebf1}th{background:#f4f7fa}td:last-child,th:last-child{text-align:right}tbody tr{cursor:pointer}tbody tr:hover{background:#edf5ff}.scroll{max-height:330px;overflow:auto}#status{font-weight:600;color:#274961}.error{color:#b42318}@media(max-width:1000px){.plots{grid-template-columns:1fr}.plot{height:570px}}
-</style></head><body><header><h1>Singapore Peak OD Coverage — Network & OD Explorer</h1><p id="subtitle"></p></header><main>
-<section class="panel stats" id="stats"></section>
-<section class="panel"><h2>Explore demand</h2><div class="controls"><label>Demand period<select id="hour"></select></label><label>Origin<select id="origin"></select></label><label>Destination<select id="dest"></select></label><label>OD links on map<select id="top"><option>0</option><option>5</option><option selected>10</option><option>20</option><option>50</option></select></label><label>Network view<select id="view"><option value="offline">Geographic (offline)</option><option value="map">Street map (online)</option><option value="topology">Mandl-style graph (schematic)</option></select></label><label class="check"><input id="physical" type="checkbox" checked> Physical stop pairs</label><label class="check"><input id="weights" type="checkbox" checked> Edge distance and time labels</label><button id="reset">Reset OD filter</button></div><p id="status"></p><p class="note">Choose an hour, origin and/or destination. Click a heatmap cell or a row in the OD table to isolate one directed pair. Blue OD arrows are demand, not bus paths. The street basemap needs internet; use the offline view if tiles fail.</p></section>
-<div class="plots"><section class="panel"><h2>1 · Network and OD flows</h2><p>Green: direct reciprocal edges · orange: contracted reciprocal edges · purple: logical nodes · grey: physical stop pairs · blue: selected OD demand.</p><div class="plot" id="network"></div><p>All line segments are schematic connections using real stop coordinates, not exact road geometry. Click or hover stops/edges for details.</p></section><section class="panel"><h2>2 · Hourly OD heatmap</h2><p>Rows = origin; columns = destination. Hourly views share a fixed colour scale. Daily total has its own scale.</p><div class="plot" id="heatmap"></div><p>Zero = no exported average demand for that pair and period. Demand need not be symmetric.</p></section></div>
-<section class="panel"><h2>3 · Highest-demand OD pairs</h2><p>Top 100 positive pairs matching the current filters; click a row to focus on it.</p><div class="scroll"><table><thead><tr><th>Origin</th><th>Destination</th><th>Average passenger trips</th></tr></thead><tbody id="pairs"></tbody></table></div></section>
-<section class="panel"><h2>4 · Hourly demand and zero OD pairs</h2><div id="hourly" style="height:460px"></div></section>
-<section class="panel"><h2>5 · Passenger demand by node (selected period)</h2><div id="nodeDemand" style="height:380px"></div></section>
-<section class="panel"><h2>6 · Network edge weights</h2><p id="speed"></p><div class="scroll"><table><thead><tr><th>From</th><th>To</th><th>Type</th><th>Distance (km)</th><th>Estimated travel time (min)</th></tr></thead><tbody id="edgeTable"></tbody></table></div></section>
-<section class="panel"><h2>7 · V5-style baseline vs exported candidate</h2><div id="comparison"></div></section>
-</main><script id="data" type="application/json">__DATA__</script><script>__PLOTLY__</script><script>
+SHELL_PATH = Path(__file__).with_name("network_dashboard_shell.html")
+HTML = SHELL_PATH.read_text(encoding="utf-8").replace("__TITLE__", "Peak OD Coverage") + r'''
 const d=JSON.parse(document.getElementById('data').textContent), $=x=>document.getElementById(x), N=d.nodes.length, ids=d.nodes.map(n=>n.id), nodes=new Map(d.nodes.map(n=>[n.id,n]));
 const fmt=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2}), sum=a=>a.reduce((s,v)=>s+v,0), total=m=>sum(m.map(sum)), daily=ids.map((_,i)=>ids.map((_,j)=>sum(d.od.map(m=>m[i][j])))), totals=d.od.map(total), peak=totals.indexOf(Math.max(...totals)), offdiag=N*(N-1), zero=m=>100*m.flatMap((r,i)=>r.filter((_,j)=>i!==j)).filter(v=>v===0).length/offdiag;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -98,19 +88,79 @@ const max=flows[0]?.q||1;let first=true;for(const p of flows){const a=pos(nodes.
 // Arrowheads on both geographic views, drawn from the local tangent of the curve.
 const k=15,ax=xs[k],ay=ys[k],vx=xs[k]-xs[k-1],vy=ys[k]-ys[k-1],norm=Math.hypot(vx,vy)||1,s=Math.min(plotSpan*.012,Math.hypot(dx,dy)*.15),ux=vx/norm,uy=vy/norm;line([ax-s*ux+s*.55*uy,ax,ax-s*ux-s*.55*uy],[ay-s*uy-s*.55*ux,ay,ay-s*uy+s*.55*ux],'#1e63d3',Math.max(2,w*.7),'OD arrow',`${p.u} → ${p.v}<br>${fmt(p.q)} trips`)}
 const activity=ids.map((_,i)=>sum(m[i])+sum(m.map(r=>r[i]))), cap=Math.max(1,...activity);traces.push({...coords(plotLon,plotLat),mode:'markers+text',text:ids.map(String),textposition:'top center',marker:{size:activity.map(q=>10+15*Math.sqrt(q/cap)),color:'#7654a6',opacity:.92},customdata:d.nodes.map((n,i)=>[esc(n.codes),esc(n.name),esc(n.road),n.separation,sum(m[i]),sum(m.map(r=>r[i]))]),name:'Logical nodes',hovertemplate:'Node %{text}<br>Stops: %{customdata[0]}<br>%{customdata[1]}<br>%{customdata[2]}<br>Separation: %{customdata[3]:.1f} m<br>Outgoing: %{customdata[4]:.2f}<br>Incoming: %{customdata[5]:.2f}<extra></extra>'});
-const layout={...base,margin:{l:map?0:65,r:15,t:15,b:map?0:60},legend:{orientation:'h',y:1.05},uirevision:$('view').value};if(map)layout.map={style:'carto-positron',center,zoom:Math.max(8,Math.min(16,Math.log2(360/span)-1.3))};else if(topo){layout.xaxis={visible:false,constrain:'domain'};layout.yaxis={visible:false,scaleanchor:'x',scaleratio:1}}else{layout.xaxis={title:'Longitude',constrain:'domain',tickformat:'.3f'};layout.yaxis={title:'Latitude',scaleanchor:'x',scaleratio:1/Math.cos(center.lat*Math.PI/180),tickformat:'.3f'}}return [traces,layout]}
+const layout={...base,margin:{l:map?0:58,r:map?0:8,t:24,b:map?0:46},legend:{orientation:'h',y:1.05},uirevision:$('view').value};if(map)layout.map={style:'carto-positron',center,zoom:Math.max(8,Math.min(16,Math.log2(360/span)-1.3))};else if(topo){layout.xaxis={visible:false,constrain:'domain'};layout.yaxis={visible:false,scaleanchor:'x',scaleratio:1}}else{layout.xaxis={title:'Longitude',constrain:'domain',tickformat:'.3f'};layout.yaxis={title:'Latitude',scaleanchor:'x',scaleratio:1/Math.cos(center.lat*Math.PI/180),tickformat:'.3f'}}return [traces,layout]}
 const maxHour=Math.max(1,...d.od.map(m=>Math.max(...m.flat())));let heatReady=false;let renderSerial=0;
-async function render(){const serial=++renderSerial,m=matrix(),p=pairList(m),flows=p.slice(0,Number($('top').value));$('status').textContent=`Total demand: ${fmt(total(m))} · Zero OD pairs: ${zero(m).toFixed(1)}% · Matching positive pairs: ${p.length} · Matching trips: ${fmt(sum(p.map(r=>r.q)))} · Displayed flows: ${flows.length}`;
-$('pairs').replaceChildren();for(const r of p.slice(0,100)){const tr=document.createElement('tr');for(const text of [r.u,r.v,fmt(r.q)]){const td=document.createElement('td');td.textContent=text;tr.append(td)}tr.onclick=()=>choose(r.u,r.v);$('pairs').append(tr)}
-if(!p.length){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.textContent='No positive OD pairs for this selection.';tr.append(td);$('pairs').append(tr)}
-const [traces,layout]=geographic(m,flows);try{await Plotly.react('network',traces,layout,config)}catch(e){console.error(e);if(serial===renderSerial){if($('view').value==='map'){$('view').value='offline';return render()}$('status').textContent+=' · Network rendering failed: '+e.message}}
-if(serial!==renderSerial)return;
-const o=Number($('origin').value),t=Number($('dest').value),shapes=[];if(o)shapes.push({type:'rect',x0:.5,x1:N+.5,y0:o-.5,y1:o+.5,line:{color:'#f59e0b',width:2},fillcolor:'rgba(0,0,0,0)'});if(t)shapes.push({type:'rect',x0:t-.5,x1:t+.5,y0:.5,y1:N+.5,line:{color:'#f59e0b',width:2},fillcolor:'rgba(0,0,0,0)'});
-await Plotly.react('nodeDemand',[{type:'bar',x:ids,y:m.map(sum),name:'Outgoing',marker:{color:'#287aa9'}},{type:'bar',x:ids,y:ids.map((_,j)=>sum(m.map(r=>r[j]))),name:'Incoming',marker:{color:'#7654a6'}}],{...base,barmode:'group',xaxis:{title:'Logical node',dtick:1},yaxis:{title:'Passenger trips'},legend:{orientation:'h',y:1.15}},config);
-await Plotly.react('heatmap',[{type:'heatmap',z:m,x:ids,y:ids,zmin:0,zmax:$('hour').value==='daily'?Math.max(1,...daily.flat()):maxHour,colorscale:[[0,'#f7f9fb'],[.000001,'#d6e8fa'],[.2,'#80b7e8'],[1,'#08366e']],colorbar:{title:'Trips'},hovertemplate:'Origin %{y} → Destination %{x}<br>Trips: %{z:.2f}<extra></extra>'}],{...base,margin:{l:60,r:50,t:15,b:65},xaxis:{title:'Destination node',dtick:Math.max(1,Math.ceil(N/20)),tickangle:-90},yaxis:{title:'Origin node',autorange:'reversed',dtick:Math.max(1,Math.ceil(N/20)),scaleanchor:'x',scaleratio:1},shapes,uirevision:'heat'},config);
-if(!heatReady){$('heatmap').on('plotly_click',e=>{let p=e.points[0];choose(p.y,p.x)});heatReady=true}}
+async function render() {
+  const serial = ++renderSerial;
+  const m = matrix();
+  const pairs = pairList(m);
+  const flows = pairs.slice(0, Number($('top').value));
+
+  if (!$('network-panel').hidden) {
+    const notice = $('network-error');
+    notice.hidden = true;
+    const [traces, layout] = geographic(m, flows);
+    try {
+      await Plotly.react('network', traces, layout, config);
+    } catch (error) {
+      console.error(error);
+      if (serial !== renderSerial) return;
+      if ($('view').value === 'map') {
+        $('view').value = 'offline';
+        return render();
+      }
+      notice.textContent = 'Network rendering failed: ' + error.message;
+      notice.hidden = false;
+    }
+  }
+  if (!$('profile-panel').hidden) {
+    await drawHourly();
+    if (serial !== renderSerial) return;
+    await Plotly.react('nodeDemand',[{type:'bar',x:ids,y:m.map(sum),name:'Outgoing',marker:{color:'#287aa9'}},{type:'bar',x:ids,y:ids.map((_,j)=>sum(m.map(r=>r[j]))),name:'Incoming',marker:{color:'#7654a6'}}],{...base,barmode:'group',xaxis:{title:'Logical node',dtick:1},yaxis:{title:'Passenger trips'},legend:{orientation:'h',y:1.15}},config);
+  }
+  if ($('od-panel').hidden || serial !== renderSerial) return;
+
+  $('pairs').replaceChildren();
+  for (const pair of pairs.slice(0, 100)) {
+    const row = document.createElement('tr');
+    row.dataset.pair = '';
+    row.tabIndex = 0;
+    for (const value of [pair.u, pair.v, fmt(pair.q)]) row.insertCell().textContent = value;
+    row.addEventListener('click', () => choose(pair.u, pair.v));
+    row.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      choose(pair.u, pair.v);
+    });
+    $('pairs').append(row);
+  }
+  if (!pairs.length) {
+    const cell = $('pairs').insertRow().insertCell();
+    cell.colSpan = 3;
+    cell.textContent = 'No trips match the current filters.';
+  }
+  const o=Number($('origin').value),t=Number($('dest').value),shapes=[];if(o)shapes.push({type:'rect',x0:.5,x1:N+.5,y0:o-.5,y1:o+.5,line:{color:'#f59e0b',width:2},fillcolor:'rgba(0,0,0,0)'});if(t)shapes.push({type:'rect',x0:t-.5,x1:t+.5,y0:.5,y1:N+.5,line:{color:'#f59e0b',width:2},fillcolor:'rgba(0,0,0,0)'});
+  await Plotly.react('heatmap',[{type:'heatmap',z:m,x:ids,y:ids,zmin:0,zmax:$('hour').value==='daily'?Math.max(1,...daily.flat()):maxHour,colorscale:[[0,'#f7f9fb'],[.000001,'#d6e8fa'],[.2,'#80b7e8'],[1,'#08366e']],colorbar:{title:'Trips'},hovertemplate:'Origin %{y} → Destination %{x}<br>Trips: %{z:.2f}<extra></extra>'}],{...base,margin:{l:60,r:50,t:15,b:65},xaxis:{title:'Destination node',range:[.5,N+.5],constrain:'domain',tick0:5,dtick:5,showgrid:false},yaxis:{title:'Origin node',range:[N+.5,.5],constrain:'domain',tick0:5,dtick:5,showgrid:false,scaleanchor:'x',scaleratio:1},shapes,uirevision:'heat'},config);
+  if (!heatReady) {
+    $('heatmap').on('plotly_click', event => {
+      const point = event.points[0];
+      choose(point.y, point.x);
+    });
+    heatReady = true;
+  }
+}
 for(const k of ['hour','origin','dest','top','view','physical','weights'])$(k).onchange=()=>render();$('reset').onclick=()=>{$('origin').value='';$('dest').value='';render()};
-const hrs=d.od.map((_,i)=>String(i).padStart(2,'0')+':00');Plotly.newPlot('hourly',[{type:'bar',x:hrs,y:totals,name:'Demand',marker:{color:'#287aa9'},hovertemplate:'%{x}<br>%{y:.2f} trips<extra></extra>'},{type:'scatter',x:hrs,y:d.od.map(zero),name:'Zero OD pairs (%)',yaxis:'y2',mode:'lines+markers',line:{color:'#a05d3b'},hovertemplate:'%{x}<br>%{y:.1f}% zero<extra></extra>'}],{...base,margin:{l:70,r:65,t:30,b:70},xaxis:{tickangle:-45},yaxis:{title:'Passenger trips'},yaxis2:{title:'Zero OD pairs (%)',overlaying:'y',side:'right',range:[0,100]},legend:{orientation:'h',y:1.15}},config).then(g=>g.on('plotly_click',e=>{const h=hrs.indexOf(e.points[0].x);if(h>=0){$('hour').value=h;render()}}));
+let hourlyPlot;
+async function drawHourly() {
+  if (hourlyPlot) {
+    await hourlyPlot;
+    if (!$('profile-panel').hidden) Plotly.Plots.resize($('hourly'));
+    return;
+  }
+  const hrs=d.od.map((_,i)=>String(i).padStart(2,'0')+':00');
+  hourlyPlot = Plotly.newPlot('hourly',[{type:'bar',x:hrs,y:totals,name:'Demand',marker:{color:'#287aa9'},hovertemplate:'%{x}<br>%{y:.2f} trips<extra></extra>'},{type:'scatter',x:hrs,y:d.od.map(zero),name:'Zero OD pairs (%)',yaxis:'y2',mode:'lines+markers',line:{color:'#a05d3b'},hovertemplate:'%{x}<br>%{y:.1f}% zero<extra></extra>'}],{...base,margin:{l:70,r:65,t:30,b:70},xaxis:{tickangle:-45},yaxis:{title:'Passenger trips'},yaxis2:{title:'Zero OD pairs (%)',overlaying:'y',side:'right',range:[0,100]},legend:{orientation:'h',y:1.15}},config).then(g=>g.on('plotly_click',e=>{const h=hrs.indexOf(e.points[0].x);if(h>=0){$('hour').value=h;render()}}));
+  await hourlyPlot;
+}
 $('speed').textContent=`Assumed average speed: ${d.meta.assumed_speed_kmh} km/h. Distance is the mean of observed forward and return corridor distances. Estimated time uses distance / speed × 60, with a 0.1-minute minimum.`;
 for(const e of d.edges){const tr=document.createElement('tr');for(const val of [e.u,e.v,e.status,fmt(e.distance),fmt(e.time)]){const td=document.createElement('td');td.textContent=val;tr.append(td)}$('edgeTable').append(tr)}
 const comparison=d.meta.selection_comparison;
