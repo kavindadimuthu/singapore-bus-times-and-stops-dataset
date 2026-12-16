@@ -6,8 +6,8 @@ This repository contains Singapore bus stop and route snapshots and two 40-node 
 
 | Network | Start here | Dashboard |
 | --- | --- | --- |
-| v6 | [v6 export](data/processed/singapore_40_stops_v6/) | [v6 dashboard](data/processed/singapore_40_stops_v6/network_od_dashboard.html) |
-| v7 | [Candidate 081 export](data/processed/singapore_40_stops_v7/candidate_081/) and [v7 export manifest](data/processed/singapore_40_stops_v7/export_manifest.json) | [Candidate 081 dashboard](data/processed/singapore_40_stops_v7/candidate_081/network_od_dashboard.html) |
+| v6 Daily-Demand Baseline | [Dataset README](data/processed/singapore_40_stops_v6/README.md) | [v6 dashboard](data/processed/singapore_40_stops_v6/network_od_dashboard.html) |
+| v7 Peak OD Coverage (Candidate 081) | [Dataset README](data/processed/singapore_40_stops_v7/candidate_081/README.md) and [v7 export manifest](data/processed/singapore_40_stops_v7/export_manifest.json) | [Candidate 081 dashboard](data/processed/singapore_40_stops_v7/candidate_081/network_od_dashboard.html) |
 
 Each network has 40 logical nodes, each representing a pair of physical bus stops. Use `stop_mapping.csv` to map LTA stop codes to logical node IDs. Preserve leading zeros when reading LTA stop codes.
 
@@ -19,15 +19,9 @@ The [full-network map](visualizations/singapore_full_network_v3.html) shows the 
 
 The [legacy visualizer](scripts/visualize_singapore_network.py) was written for v2, which is absent from this checkout. Use the version-specific scripts below for the supplied networks.
 
-## LTA DataMall sources
+## Source data and scripts
 
-| Input in `data/raw/` | DataMall endpoint | Snapshot |
-| --- | --- | --- |
-| `bus_stops.csv` | `BusStops` (§2.4) | Included. Original download date unrecorded. |
-| `bus_routes.csv` | `BusRoutes` (§2.3) | Included. Original download date unrecorded. |
-| `origin_destination_bus_202609.csv` | `PV/ODBus` (§2.6) | September 2026. Obtain separately. |
-
-See the [official DataMall datasets page](https://datamall.lta.gov.sg/content/datamall/en/dynamic-data.html) and the archived [API User Guide v6.11, 30 October 2026](docs/LTA_DataMall_API_User_Guide_v6.11.pdf).
+Both prepared networks share the [raw LTA DataMall snapshots](data/raw/README.md). Each pack under `data/processed/` contains its graph, hourly OD matrices, audits, and dashboard. The preparation and visualization scripts live in [`scripts/`](scripts/) and each pack's README links to the scripts used to build it.
 
 ## Rebuild or refresh
 
@@ -37,7 +31,7 @@ Run these commands from the repository root. Install the script dependencies in 
 python -m pip install pandas numpy networkx scipy requests "plotly>=6.0"
 ```
 
-Place your archived September origin–destination CSV at `data/raw/origin_destination_bus_202609.csv`, or pass its path with `--od`. The guide describes requesting `PV/ODBus` with `Date=202609` while that month is within DataMall's retrieval window. The API returns a temporary ZIP download link. Extract the CSV and retain a local copy for future rebuilds. Raw OD CSVs are gitignored.
+Place the [September origin–destination snapshot](data/raw/README.md#restore-the-september-demand-snapshot) at `data/raw/origin_destination_bus_202609.csv`, or pass its path with `--od`.
 
 The following commands write to a separate build folder so you can compare the results with the packaged exports. To build another month or day type, pass `--od`, `--month`, `--day-type`, and the matching `--days` value.
 
