@@ -1,5 +1,5 @@
 """Inspect the V6 Mandl-style network and hourly OD matrices in one HTML dashboard.
-Usage: python scripts/visualize_singapore_v6.py
+Usage: python scripts/visualize_daily_demand_baseline.py
 Install: pip install pandas numpy networkx "plotly>=6.0"
 """
 import argparse
@@ -61,9 +61,9 @@ def read_data(folder):
     return dict(topology={str(i):[float(x) for x in layout[i]] for i in ids},nodes=[dict(id=int(r.stop_id),lat=float(r.Latitude),lon=float(r.Longitude),codes=r.member_stop_codes,name=r.Description,road=r.RoadName,separation=float(pairs.loc[pairs.stop_id==r.stop_id,'separation_m'].iloc[0])) for r in stops.itertuples()],physical=[dict(id=int(r.stop_id),code=r.BusStopCode,lat=float(r.Latitude),lon=float(r.Longitude),name=r.Description) for r in members.itertuples()],edges=edge_records,od=cube.tolist(),meta=meta)
 
 
-HTML=r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Singapore V6 | Network and OD explorer</title><style>
+HTML=r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Singapore Daily-Demand Baseline | Network and OD explorer</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172b3e;font:14px system-ui,sans-serif}header{padding:24px;background:#17374a;color:white}h1{font-size:25px;margin:0 0 5px}h2{font-size:19px;margin:0 0 8px}main{max-width:1450px;margin:auto;padding:18px}.panel{background:white;border:1px solid #dbe4eb;border-radius:12px;padding:16px;margin-bottom:16px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.stat{padding:12px;border:1px solid #dce5ec;border-radius:8px}.stat b{font-size:23px;display:block}label{display:flex;gap:5px;flex-direction:column;font-weight:600}select,button{font:inherit;padding:8px;border:1px solid #b4c4d0;border-radius:6px;background:white;color:#172b3e}button{cursor:pointer}button:hover{background:#e9f2f9}.controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px}.check{flex-direction:row;align-items:center;font-weight:400;padding:8px 0}.plots{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}.plot{height:610px;width:100%}p,.note{color:#526879;line-height:1.5;margin:6px 0 12px}header p{color:#d4e4ef;margin:0}table{border-collapse:collapse;width:100%}th,td{padding:9px;text-align:left;border-bottom:1px solid #e4ebf1}th{background:#f4f7fa}td:last-child,th:last-child{text-align:right}tbody tr{cursor:pointer}tbody tr:hover{background:#edf5ff}.scroll{max-height:330px;overflow:auto}#status{font-weight:600;color:#274961}.error{color:#b42318}@media(max-width:1000px){.plots{grid-template-columns:1fr}.plot{height:570px}}
-</style></head><body><header><h1>Singapore V6 — Network & OD Explorer</h1><p id="subtitle"></p></header><main>
+</style></head><body><header><h1>Singapore Daily-Demand Baseline — Network & OD Explorer</h1><p id="subtitle"></p></header><main>
 <section class="panel stats" id="stats"></section>
 <section class="panel"><h2>Explore demand</h2><div class="controls"><label>Demand period<select id="hour"></select></label><label>Origin<select id="origin"></select></label><label>Destination<select id="dest"></select></label><label>OD links on map<select id="top"><option>0</option><option>5</option><option selected>10</option><option>20</option><option>50</option></select></label><label>Network view<select id="view"><option value="offline">Geographic (offline)</option><option value="map">Street map (online)</option><option value="topology">Mandl-style graph (schematic)</option></select></label><label class="check"><input id="physical" type="checkbox" checked> Physical stop pairs</label><label class="check"><input id="weights" type="checkbox" checked> Edge distance and time labels</label><button id="reset">Reset OD filter</button></div><p id="status"></p><p class="note">Choose an hour, origin and/or destination. Click a heatmap cell or a row in the OD table to isolate one directed pair. Blue OD arrows are demand, not bus paths. The street basemap needs internet; use the offline view if tiles fail.</p></section>
 <div class="plots"><section class="panel"><h2>1 · Network and OD flows</h2><p>Green: direct reciprocal edges · orange: contracted reciprocal edges · purple: logical nodes · grey: physical stop pairs · blue: selected OD demand.</p><div class="plot" id="network"></div><p>All line segments are schematic connections using real stop coordinates, not exact road geometry. Click or hover stops/edges for details.</p></section><section class="panel"><h2>2 · Hourly OD heatmap</h2><p>Rows = origin; columns = destination. Hourly views share a fixed colour scale. Daily total has its own scale.</p><div class="plot" id="heatmap"></div><p>Zero = no exported average demand for that pair and period. Demand need not be symmetric.</p></section></div>
@@ -120,7 +120,7 @@ render();
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     processed = Path(__file__).resolve().parents[1] / 'data' / 'processed'
-    p.add_argument('--data', type=Path, default=processed / 'singapore_40_stops_v6')
+    p.add_argument('--data', type=Path, default=processed / 'daily_demand_baseline')
     p.add_argument('--output',type=Path,default=None)
     a=p.parse_args()
     if not hasattr(go,'Scattermap'): p.error('Install Plotly >= 6.0 for optional street map support.')

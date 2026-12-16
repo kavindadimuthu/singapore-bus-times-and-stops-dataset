@@ -1,6 +1,6 @@
-# Singapore LTA 40-Node Bus Network (v7 Peak OD Coverage, Candidate 081)
+# Singapore LTA 40-Node Bus Network (Peak OD Coverage)
 
-This release explicitly exports candidate 081, which was generated using peak-hour OD breadth. It has more links and a larger share of origin–destination pairs meeting the peak-hour demand threshold than the v6 baseline. Candidate IDs depend on the source data and selection settings.
+This release explicitly exports candidate 081, which was generated using peak-hour OD breadth. It has more links and a larger share of origin–destination pairs meeting the peak-hour demand threshold than the Daily-Demand Baseline. Candidate IDs depend on the source data and selection settings.
 
 | Property | Value |
 | --- | --- |
@@ -10,7 +10,7 @@ This release explicitly exports candidate 081, which was generated using peak-ho
 | Average weekday trips within the network | 55,284.95 |
 | Peak-hour OD pairs meeting the demand threshold | 44.15% |
 
-The peak-hour percentage is the share of ordered pairs of distinct nodes with at least one average weekday trip in an hour, averaged across the hours starting at 07:00, 08:00, 17:00, and 18:00. The [export manifest](../export_manifest.json) identifies the packaged candidate. See the [selection comparison](reports/selection_comparison.json) and the [v6 Daily-Demand Baseline](../../singapore_40_stops_v6/README.md) for the comparison with candidate 004.
+The peak-hour percentage is the share of ordered pairs of distinct nodes with at least one average weekday trip in an hour, averaged across the hours starting at 07:00, 08:00, 17:00, and 18:00. The [export manifest](reports/export_manifest.json) identifies the packaged candidate. See the [selection comparison](reports/selection_comparison.json) and the [Daily-Demand Baseline](../daily_demand_baseline/README.md) for the comparison with candidate 004.
 
 ## Load the dataset
 
@@ -27,15 +27,15 @@ Each OD matrix is 40 × 40. Origin rows are in `stop_id` order from 1 to 40, and
 
 Use the [interactive dashboard](visualizations/network_od_dashboard.html) to inspect the network and the hourly OD matrices.
 
-See [`reports/`](reports/) for selection and validation files. The [v7 citywide reports](../reports/) cover all candidates.
+See [`reports/`](reports/) for selection and validation files.
 
 ## Rebuild this export
 
-Use the [shared raw snapshots](../../../raw/README.md) and install the dependencies listed in the [root README](../../../../README.md#rebuild-or-refresh). The [v7 preparation script](../../../../scripts/prepare_singapore_network_v7.py) builds the graph and OD matrices. The [v7 visualization script](../../../../scripts/visualize_singapore_v7.py) builds the dashboard.
+Use the [shared raw snapshots](../../raw/README.md) and install the dependencies listed in the [root README](../../../README.md#rebuild-or-refresh). The [preparation script](../../../scripts/prepare_peak_od_coverage.py) builds the graph and OD matrices. The [visualization script](../../../scripts/visualize_peak_od_coverage.py) builds the dashboard.
 
 Run these commands from the repository root to write the rebuild to a separate folder. The `--candidate-id 81` argument selects this pack.
 
 ```sh
-python scripts/prepare_singapore_network_v7.py --month 2026-09 --day-type WEEKDAY --days 22 --candidate-id 81 --output builds/v7
-python scripts/visualize_singapore_v7.py --data builds/v7 --candidate-id 81
+python scripts/prepare_peak_od_coverage.py --month 2026-09 --day-type WEEKDAY --days 22 --candidate-id 81 --output builds/peak_od_coverage
+python scripts/visualize_peak_od_coverage.py --data builds/peak_od_coverage
 ```

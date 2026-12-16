@@ -1,6 +1,6 @@
-# Singapore LTA 40-Node Bus Network (v6 Daily-Demand Baseline)
+# Singapore LTA 40-Node Bus Network (Daily-Demand Baseline)
 
-This release is candidate 004, generated using daily passenger demand and selected by the v6 scoring procedure. Use it as the higher-total-demand baseline when comparing the two packaged networks.
+This release is candidate 004, generated using daily passenger demand and selected by the automatic scoring procedure. Use it as the higher-total-demand baseline when comparing the two packaged networks.
 
 | Property | Value |
 | --- | --- |
@@ -10,7 +10,7 @@ This release is candidate 004, generated using daily passenger demand and select
 | Average weekday trips within the network | 67,155.27 |
 | Peak-hour OD pairs meeting the demand threshold | 38.06% |
 
-The peak-hour percentage is the share of ordered pairs of distinct nodes with at least one average weekday trip in an hour, averaged across the hours starting at 07:00, 08:00, 17:00, and 18:00. The [selection comparison](reports/selection_comparison.json) records why candidate 004 was selected. Compare it with the [v7 Peak OD Coverage dataset](../singapore_40_stops_v7/candidate_081/README.md).
+The peak-hour percentage is the share of ordered pairs of distinct nodes with at least one average weekday trip in an hour, averaged across the hours starting at 07:00, 08:00, 17:00, and 18:00. The [selection comparison](reports/selection_comparison.json) records why candidate 004 was selected. Compare it with the [Peak OD Coverage dataset](../peak_od_coverage/README.md).
 
 ## Load the dataset
 
@@ -31,11 +31,11 @@ See [`reports/`](reports/) for selection and validation files.
 
 ## Rebuild this export
 
-Use the [shared raw snapshots](../../raw/README.md) and install the dependencies listed in the [root README](../../../README.md#rebuild-or-refresh). The [v6 preparation script](../../../scripts/prepare_singapore_network_v6.py) builds the graph and OD matrices. The [v6 visualization script](../../../scripts/visualize_singapore_v6.py) builds the dashboard.
+Use the [shared raw snapshots](../../raw/README.md) and install the dependencies listed in the [root README](../../../README.md#rebuild-or-refresh). The [preparation script](../../../scripts/prepare_daily_demand_baseline.py) builds the graph and OD matrices. The [visualization script](../../../scripts/visualize_daily_demand_baseline.py) builds the dashboard.
 
 Run these commands from the repository root to write the rebuild to a separate folder.
 
 ```sh
-python scripts/prepare_singapore_network_v6.py --month 2026-09 --day-type WEEKDAY --days 22 --output builds/v6
-python scripts/visualize_singapore_v6.py --data builds/v6
+python scripts/prepare_daily_demand_baseline.py --month 2026-09 --day-type WEEKDAY --days 22 --output builds/daily_demand_baseline
+python scripts/visualize_daily_demand_baseline.py --data builds/daily_demand_baseline
 ```

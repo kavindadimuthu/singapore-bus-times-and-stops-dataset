@@ -1,6 +1,6 @@
 # LTA DataMall source snapshots
 
-These files are the shared inputs for the [v6 Daily-Demand Baseline](../processed/singapore_40_stops_v6/README.md) and [v7 Peak OD Coverage, Candidate 081](../processed/singapore_40_stops_v7/candidate_081/README.md).
+These files are the shared inputs for the [Daily-Demand Baseline](../processed/daily_demand_baseline/README.md) and [Peak OD Coverage](../processed/peak_od_coverage/README.md).
 
 | Input | DataMall endpoint | Snapshot |
 | --- | --- | --- |

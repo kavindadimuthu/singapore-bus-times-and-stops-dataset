@@ -1,1 +1,1 @@
-we can use both v6 and v7 networks for RL model. 2026/12/12-updated
+we can use both Daily-Demand Baseline and Peak OD Coverage networks for RL model. 2026/12/12-updated

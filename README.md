@@ -6,10 +6,23 @@ This repository contains Singapore bus stop and route snapshots and two 40-node 
 
 | Network | Start here | Dashboard |
 | --- | --- | --- |
-| v6 Daily-Demand Baseline | [Dataset README](data/processed/singapore_40_stops_v6/README.md) | [v6 dashboard](data/processed/singapore_40_stops_v6/visualizations/network_od_dashboard.html) |
-| v7 Peak OD Coverage (Candidate 081) | [Dataset README](data/processed/singapore_40_stops_v7/candidate_081/README.md) and [v7 export manifest](data/processed/singapore_40_stops_v7/export_manifest.json) | [Candidate 081 dashboard](data/processed/singapore_40_stops_v7/candidate_081/visualizations/network_od_dashboard.html) |
+| Daily-Demand Baseline | [Dataset README](data/processed/daily_demand_baseline/README.md) | [Baseline dashboard](data/processed/daily_demand_baseline/visualizations/network_od_dashboard.html) |
+| Peak OD Coverage | [Dataset README](data/processed/peak_od_coverage/README.md) | [Peak coverage dashboard](data/processed/peak_od_coverage/visualizations/network_od_dashboard.html) |
 
 Each network has 40 logical nodes, each representing a pair of physical bus stops. Use `stop_mapping.csv` to map LTA stop codes to logical node IDs. Preserve leading zeros when reading LTA stop codes.
+
+Both packs use the same layout directly inside their dataset folder.
+
+```text
+README.md
+bus_stops.csv
+stop_mapping.csv
+road_network.csv
+network_summary.json
+hourly_od/
+reports/
+visualizations/
+```
 
 - `road_network.csv` stores one row per two-way link, with distances in kilometres and estimated travel times in minutes. For a directed graph, add a reverse edge with the same distance and travel time for each row.
 - `hourly_od/od_00.csv` through `od_23.csv` store 40 × 40 origin–destination matrices. Origin rows are in node-ID order 1–40, and destination column headers are node IDs. Each cell represents average weekday passenger trips during that hour. Preparation keeps trips between different selected nodes, sums their monthly counts by hour, divides by the supplied day count, and rounds the export to two decimal places.
@@ -36,12 +49,12 @@ Place the [September origin–destination snapshot](data/raw/README.md#restore-t
 The following commands write to a separate build folder so you can compare the results with the packaged exports. To build another month or day type, pass `--od`, `--month`, `--day-type`, and the matching `--days` value.
 
 ```sh
-python scripts/prepare_singapore_network_v6.py --days 22 --output builds/v6
-python scripts/prepare_singapore_network_v7.py --days 22 --candidate-id 81 --output builds/v7
-python scripts/visualize_singapore_v6.py --data builds/v6
-python scripts/visualize_singapore_v7.py --data builds/v7
+python scripts/prepare_daily_demand_baseline.py --days 22 --output builds/daily_demand_baseline
+python scripts/prepare_peak_od_coverage.py --days 22 --candidate-id 81 --output builds/peak_od_coverage
+python scripts/visualize_daily_demand_baseline.py --data builds/daily_demand_baseline
+python scripts/visualize_peak_od_coverage.py --data builds/peak_od_coverage
 ```
 
-Candidate IDs depend on the source data and selection settings. To check candidate 81 against the supplied candidate metrics, add `--reference-metrics data/processed/singapore_40_stops_v6/reports/candidate_metrics.csv` to the v7 command.
+Candidate IDs depend on the source data and selection settings. To check candidate 81 against the supplied candidate metrics, add `--reference-metrics data/processed/daily_demand_baseline/reports/candidate_metrics.csv` to the Peak OD Coverage build command.
 
 To fetch fresh stop and route snapshots, set `LTA_DATAMALL_ACCOUNT_KEY` in your shell environment and run `python scripts/download_lta_data.py --output-dir builds/lta-refresh`. This keeps the original snapshots available for comparison. The downloader does not retrieve monthly OD files.

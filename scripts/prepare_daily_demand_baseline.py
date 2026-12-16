@@ -1,7 +1,6 @@
 """LTA -> Mandl-style graph: exactly two physical stops per logical node.
 Match reverse route sequences, then keep only observed two-way route links.
-Usage: python scripts/prepare_singapore_network_v7.py --days 22 --candidate-id 81
-V6 candidate generation is unchanged. IDs are local to the input data and selection configuration.
+Usage: python scripts/prepare_daily_demand_baseline.py --days 22
 """
 import argparse
 import calendar
@@ -337,48 +336,16 @@ def select_network(graph,demand,peak,nodes,idx,args):
         r['eligible']=r['daily_trips']>=floor-1e-8
         r['is_v5_baseline']=ids==baseline
     winner=max((ids for ids,r in candidates.items() if r['eligible']),key=lambda ids:(candidates[ids]['score'],candidates[ids]['daily_trips'],candidates[ids]['edges']))
-    # Preserve the V6 automatic winner and registration order. Manual export does
-    # not change scores, eligibility, seed ordering or candidate membership.
-    for ids,r in candidates.items():
-        r['selected']=ids==winner
-    by_id={r['candidate_id']:ids for ids,r in candidates.items()}
-    requested=list(dict.fromkeys(args.candidate_id or [candidates[winner]['candidate_id']]))
-    missing=[i for i in requested if i not in by_id]
-    if missing:
-        raise ValueError(f'Unknown candidate IDs: {missing}. Available IDs: 1..{len(by_id)}. Use identical V6 inputs and settings.')
-    for ids,r in candidates.items():
-        r['requested_for_export']=r['candidate_id'] in requested
+    for ids,r in candidates.items(): r['selected']=ids==winner
     table=pd.DataFrame(candidates.values()).sort_values(['selected','score'],ascending=False)
-    out = Path(args.output) / 'reports'
-    table.to_csv(out/'candidate_metrics.csv',index=False)
-    records={str(r['candidate_id']):dict(r,merged_node_codes=[nodes[i] for i in ids]) for ids,r in candidates.items()}
-    (out/'candidate_catalog.json').write_text(json.dumps(records,indent=2),encoding='utf-8')
-    # The V6 CSV does not store every membership list; verify its identifying metrics.
-    reference_verified=False
-    if args.reference_metrics:
-        ref=pd.read_csv(args.reference_metrics,dtype={'seed':str})
-        if ref.candidate_id.duplicated().any(): raise ValueError('Duplicate candidate IDs in reference metrics.')
-        ref=ref.set_index('candidate_id')
-        for cid in requested:
-            if cid not in ref.index: raise ValueError(f'Candidate {cid} missing in reference metrics.')
-            old=ref.loc[cid]; new=records[str(cid)]
-            for key in ('method','seed'):
-                if str(old[key])!=str(new[key]): raise ValueError(f'Candidate {cid} reference mismatch: {key}. Check original files and settings.')
-            for key in ('edges','daily_trips','peak_mean_hourly_trips','peak_positive_pair_fraction','peak_meaningful_pair_fraction','peak_node_activity_q25','peak_min_node_activity','peak_zero_node_hours','score'):
-                if not np.isclose(float(old[key]),float(new[key]),rtol=1e-9,atol=1e-8):
-                    raise ValueError(f'Candidate {cid} reference mismatch: {key} ({old[key]} != {new[key]}). Check original files and settings.')
-        reference_verified=True
-        print('Requested candidate metrics match the reference V6 CSV.',flush=True)
-    common=dict(peak_hours=list(peak),min_meaningful_pair_trips_per_hour=args.min_pair_demand,minimum_daily_retention=args.min_daily_retention,minimum_daily_trips=floor,weights=weights,normalization_maxima=maxima,baseline=records[str(candidates[baseline]['candidate_id'])],automatic_winner=records[str(candidates[winner]['candidate_id'])],reference_metrics_verified=reference_verified)
-    exports=[]
-    for cid in requested:
-        ids=by_id[cid]; rec=records[str(cid)]
-        comparison=dict(common,selected=dict(rec),selection_mode='manual_candidate_id' if args.candidate_id else 'automatic_score',exported_candidate_id=cid)
-        if not rec['eligible']:
-            print(f'WARNING: Candidate {cid} is below the configured daily-demand retention threshold; exporting by explicit request.',flush=True)
-        exports.append(([nodes[i] for i in ids],float(demand[list(ids),:][:,list(ids)].sum()),comparison))
-    (out/'export_plan.json').write_text(json.dumps(dict(common,requested_candidate_ids=requested),indent=2),encoding='utf-8')
-    return exports,len(candidates),max(map(len,components))
+    table.to_csv(Path(args.output)/'reports'/'candidate_metrics.csv',index=False)
+    # Record source stop pair identifiers for reproducibility, not arbitrary local IDs.
+    comparison=dict(peak_hours=list(peak),min_meaningful_pair_trips_per_hour=args.min_pair_demand,minimum_daily_retention=args.min_daily_retention,minimum_daily_trips=floor,weights=weights,normalization_maxima=maxima,baseline=dict(candidates[baseline],merged_node_codes=[nodes[i] for i in baseline]),selected=dict(candidates[winner],merged_node_codes=[nodes[i] for i in winner]))
+    (Path(args.output)/'reports'/'selection_comparison.json').write_text(json.dumps(comparison,indent=2),encoding='utf-8')
+    print('V5-style baseline:',json.dumps(candidates[baseline]),flush=True)
+    print('V6 selected:',json.dumps(candidates[winner]),flush=True)
+    selected=[nodes[i] for i in winner]; ix=list(winner)
+    return selected,float(demand[ix,:][:,ix].sum()),len(candidates),max(map(len,components)),comparison
 
 
 def round_cube(raw,decimals):
@@ -457,7 +424,7 @@ def main():
     p.add_argument('--month',default='2026-09'); p.add_argument('--day-type',default='WEEKDAY',type=str.upper); p.add_argument('--days',type=int,required=True,help='Actual count of days included in monthly day-type aggregate')
     p.add_argument('--size',type=int,default=40); p.add_argument('--seeds',type=int,default=100); p.add_argument('--pair-radius',type=float,default=150); p.add_argument('--context-radius',type=float,default=150,help=argparse.SUPPRESS); p.add_argument('--name-similarity',type=float,default=.65); p.add_argument('--match-margin',type=float,default=.15)
     p.add_argument('--speed',type=float,default=20); p.add_argument('--decimals',type=int,choices=[0,2],default=2); p.add_argument('--chunksize',type=int,default=100000)
-    p.add_argument('--output', default=data / 'processed' / 'singapore_40_stops_v7')
+    p.add_argument('--output', default=data / 'processed' / 'daily_demand_baseline')
     p.add_argument('--max-skipped-stops',type=int,default=2,help='Maximum unpaired stops contracted per observed directional link; 0 requires consecutive physical stops.')
     p.add_argument('--max-link-km',type=float,default=2.0)
     p.add_argument('--alignment-window',type=int,default=5)
@@ -466,10 +433,7 @@ def main():
     p.add_argument('--min-pair-demand',type=float,default=1.,help='Mean passenger trips per hour defining a meaningful OD pair')
     p.add_argument('--min-daily-retention',type=float,default=.8,help='Minimum fraction of V5-style baseline daily trips')
     p.add_argument('--weights',nargs=4,type=float,default=[.40,.15,.30,.15],metavar=('DAILY','PEAK','BREADTH','NODE'),help='Weights for total daily, peak total, peak pair breadth and lower-quartile node activity')
-    p.add_argument('--candidate-id', '--candidate-ids', nargs='+', type=int, default=None, help='Export one or more V6 candidate IDs, e.g. 4 81; omit to export the automatic winner.')
-    p.add_argument('--reference-metrics',type=Path,default=None,help='Optional original V6 candidate_metrics.csv to verify requested candidate metrics before export.')
     a=p.parse_args()
-    if a.candidate_id and any(i<1 for i in a.candidate_id): p.error('Candidate IDs must be positive.')
     a.peak_hours=sorted(set(a.peak_hours))
     if not a.peak_hours or any(h not in range(24) for h in a.peak_hours) or not np.isfinite([a.min_pair_demand,a.min_daily_retention,*a.weights]).all() or a.min_pair_demand<=0 or not 0<=a.min_daily_retention<=1 or min(a.weights)<0 or sum(a.weights)<=0: p.error('Invalid selection parameters.')
     if a.max_skipped_stops<0 or a.max_link_km<=0 or a.alignment_window<1 or not -1<=a.min_heading<=1: p.error('Invalid alignment or corridor configuration.')
@@ -490,21 +454,9 @@ def main():
         raise SystemExit(f"No reciprocal paired component of {a.size} nodes; largest is {edge_stats['largest_component']}. Diagnostics saved in {audit}. No OD data read; no artificial links added.")
     nodes=sorted(graph); idx={u:i for i,u in enumerate(nodes)}
     demand,peak,od_stats=aggregate(a,mapping,idx)
-    exports,num_candidates,max_component=select_network(graph,demand,peak,nodes,idx,a)
-    root=Path(a.output)
-    exported=[]
-    for selected,internal,comparison in exports:
-        cid=comparison['exported_candidate_id']
-        folder=root/f'candidate_{cid:03d}'
-        folder.mkdir(parents=True,exist_ok=True)
-        local_args=argparse.Namespace(**vars(a)); local_args.output=str(folder)
-        meta=dict(original_physical_stops=len(stops),original_directed_links=len(edges),citywide_merged_nodes=len(graph),citywide_accepted_pairs=len(pairs),citywide_pair_candidates=len(candidates),citywide_undirected_edges=graph.number_of_edges(),candidate_networks=num_candidates,exported_candidate_id=cid,selection_comparison=comparison,**stats,**edge_stats,**od_stats)
-        print(f'Exporting candidate {cid} ({comparison["selected"]["daily_trips"]:,.2f} average daily trips)',flush=True)
-        export(local_args,stops,mapping,pairs,graph,selected,internal,meta)
-        (folder/'reports'/'selection_comparison.json').write_text(json.dumps(comparison,indent=2),encoding='utf-8')
-        exported.append(dict(candidate_id=cid,folder=folder.name,metrics=comparison['selected']))
-    (root/'export_manifest.json').write_text(json.dumps(exported,indent=2),encoding='utf-8')
-    print('Exported candidate folders:', ', '.join(x['folder'] for x in exported),flush=True)
+    selected,internal,num_candidates,max_component,comparison=select_network(graph,demand,peak,nodes,idx,a)
+    meta=dict(original_physical_stops=len(stops),original_directed_links=len(edges),citywide_merged_nodes=len(graph),citywide_accepted_pairs=len(pairs),citywide_pair_candidates=len(candidates),citywide_undirected_edges=graph.number_of_edges(),candidate_networks=num_candidates,selection_comparison=comparison,**stats,**edge_stats,**od_stats)
+    export(a,stops,mapping,pairs,graph,selected,internal,meta)
 
 
 if __name__=='__main__': main()

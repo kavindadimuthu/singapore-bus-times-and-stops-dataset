@@ -1,7 +1,7 @@
 [
   {
     "candidate_id": 81,
-    "folder": "candidate_081",
+    "folder": ".",
     "metrics": {
       "candidate_id": 81,
       "method": "breadth",
