@@ -18,7 +18,6 @@ README.md
 bus_stops.csv
 stop_mapping.csv
 road_network.csv
-network_summary.json
 hourly_od/
 reports/
 visualizations/
@@ -26,7 +25,7 @@ visualizations/
 
 - `road_network.csv` stores one row per two-way link, with distances in kilometres and estimated travel times in minutes. For a directed graph, add a reverse edge with the same distance and travel time for each row.
 - `hourly_od/od_00.csv` through `od_23.csv` store 40 × 40 origin–destination matrices. Origin rows are in node-ID order 1–40, and destination column headers are node IDs. Each cell represents average weekday passenger trips during that hour. Preparation keeps trips between different selected nodes, sums their monthly counts by hour, divides by the supplied day count, and rounds the export to two decimal places.
-- `network_summary.json` records configuration and totals. The `reports/` folders hold demand summaries, route evidence, and candidate selection. Each pack's `visualizations/` folder holds its dashboard.
+- `reports/network_summary.json` records configuration and totals. The `reports/` folders also hold demand summaries, route evidence, and candidate selection. Each pack's `visualizations/` folder holds its dashboard.
 
 The [full-network map](visualizations/singapore_full_network_v3.html) shows the citywide route and stop snapshots and uses an online basemap. See also the [selection notes](docs/selection_notes.md).
 

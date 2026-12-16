@@ -55,7 +55,10 @@ def read_data(folder):
     cube=np.stack(cube)
     summary=pd.read_csv(reports/'hourly_summary.csv').sort_values('hour')
     if summary.hour.tolist()!=list(range(24)) or not np.allclose(summary.exported_od_trips,cube.sum(axis=(1,2)),rtol=0,atol=1e-5): raise ValueError('Hourly OD totals mismatch.')
-    meta=json.loads((folder/'network_summary.json').read_text(encoding='utf-8'))
+    summary_path = reports / 'network_summary.json'
+    if not summary_path.is_file():
+        summary_path = folder / 'network_summary.json'
+    meta=json.loads(summary_path.read_text(encoding='utf-8'))
     if meta['stops']!=n or meta['physical_stops']!=len(members) or meta['undirected_edges']!=len(edges) or not np.isclose(meta['exported_daily_trips'],cube.sum(),rtol=0,atol=1e-5): raise ValueError('Network summary mismatch.')
     layout=nx.spring_layout(graph,seed=42)
     return dict(topology={str(i):[float(x) for x in layout[i]] for i in ids},nodes=[dict(id=int(r.stop_id),lat=float(r.Latitude),lon=float(r.Longitude),codes=r.member_stop_codes,name=r.Description,road=r.RoadName,separation=float(pairs.loc[pairs.stop_id==r.stop_id,'separation_m'].iloc[0])) for r in stops.itertuples()],physical=[dict(id=int(r.stop_id),code=r.BusStopCode,lat=float(r.Latitude),lon=float(r.Longitude),name=r.Description) for r in members.itertuples()],edges=edge_records,od=cube.tolist(),meta=meta)

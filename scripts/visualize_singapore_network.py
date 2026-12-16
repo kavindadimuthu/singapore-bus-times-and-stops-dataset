@@ -137,8 +137,11 @@ def main():
     graph=nx.DiGraph(); graph.add_nodes_from(stops.stop_id); graph.add_edges_from(zip(edges.from_stop,edges.to_stop))
     totals=cube.sum(axis=(1,2)); n=len(stops); peak=int(totals.argmax()); daily=cube.sum(axis=0)
     metadata=''
-    if (folder/'network_summary.json').exists():
-        m=json.loads((folder/'network_summary.json').read_text(encoding='utf-8'))
+    metadata_path = folder / 'reports' / 'network_summary.json'
+    if not metadata_path.is_file():
+        metadata_path = folder / 'network_summary.json'
+    if metadata_path.is_file():
+        m=json.loads(metadata_path.read_text(encoding='utf-8'))
         metadata=html.escape(f"{m.get('month','')} | {m.get('day_type','')} | Average over {m.get('days','?')} days")
     summary=f'{n} stops · {graph.number_of_edges()} directed edges · Strong connectivity: {nx.is_strongly_connected(graph)} · Daily trips: {daily.sum():,.2f} · Peak: {peak:02d}:00 ({totals[peak]:,.2f} trips)'
     figs=[network_plot(stops,edges,daily),heatmap_plot(cube),demand_plot(cube),stop_plot(daily)]

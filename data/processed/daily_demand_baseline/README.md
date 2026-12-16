@@ -21,7 +21,7 @@ The peak-hour percentage is the share of ordered pairs of distinct nodes with at
 | [`road_network.csv`](road_network.csv) | One row per undirected link, with distance in kilometres and estimated travel time in minutes. To build a directed graph, add a reverse edge with the same distance and travel time for each row. |
 | [`hourly_od/`](hourly_od/) | 24 demand matrices, from `od_00.csv` through `od_23.csv`. |
 | [`hourly_summary.csv`](reports/hourly_summary.csv) and [`node_hourly_demand.csv`](reports/node_hourly_demand.csv) | Network-wide and per-node demand totals for each hour. |
-| [`network_summary.json`](network_summary.json), [`edge_audit.csv`](reports/edge_audit.csv), and [`selected_stop_pairs.csv`](reports/selected_stop_pairs.csv) | Build settings, links and their supporting route evidence, and the physical stops paired into each node. |
+| [`network_summary.json`](reports/network_summary.json), [`edge_audit.csv`](reports/edge_audit.csv), and [`selected_stop_pairs.csv`](reports/selected_stop_pairs.csv) | Build settings, links and their supporting route evidence, and the physical stops paired into each node. |
 
 Each OD matrix is 40 × 40. Origin rows are in `stop_id` order from 1 to 40, and destination column headers are the destination IDs. For example, row 3 under column `12` in `od_07.csv` is the estimated average number of passenger trips from node 3 to node 12 between 07:00 and 08:00 on a September weekday. The build divides monthly counts by 22 and rounds to two decimal places. It includes only trips between different nodes in this network. Travel times are estimated using an assumed speed of 20 km/h.
 
