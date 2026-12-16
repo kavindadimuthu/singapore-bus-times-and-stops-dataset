@@ -89,7 +89,7 @@ const max=flows[0]?.q||1;let first=true;for(const p of flows){const a=pos(nodes.
 const k=15,ax=xs[k],ay=ys[k],vx=xs[k]-xs[k-1],vy=ys[k]-ys[k-1],norm=Math.hypot(vx,vy)||1,s=Math.min(plotSpan*.012,Math.hypot(dx,dy)*.15),ux=vx/norm,uy=vy/norm;line([ax-s*ux+s*.55*uy,ax,ax-s*ux-s*.55*uy],[ay-s*uy-s*.55*ux,ay,ay-s*uy+s*.55*ux],'#1e63d3',Math.max(2,w*.7),'OD arrow',`${p.u} → ${p.v}<br>${fmt(p.q)} trips`)}
 const activity=ids.map((_,i)=>sum(m[i])+sum(m.map(r=>r[i]))), cap=Math.max(1,...activity);traces.push({...coords(plotLon,plotLat),mode:'markers+text',text:ids.map(String),textposition:'top center',marker:{size:activity.map(q=>10+15*Math.sqrt(q/cap)),color:'#7654a6',opacity:.92},customdata:d.nodes.map((n,i)=>[esc(n.codes),esc(n.name),esc(n.road),n.separation,sum(m[i]),sum(m.map(r=>r[i]))]),name:'Logical nodes',hovertemplate:'Node %{text}<br>Stops: %{customdata[0]}<br>%{customdata[1]}<br>%{customdata[2]}<br>Separation: %{customdata[3]:.1f} m<br>Outgoing: %{customdata[4]:.2f}<br>Incoming: %{customdata[5]:.2f}<extra></extra>'});
 const layout={...base,margin:{l:map?0:58,r:map?0:8,t:24,b:map?0:46},legend:{orientation:'h',y:1.05},uirevision:$('view').value};if(map)layout.map={style:'carto-positron',center,zoom:Math.max(8,Math.min(16,Math.log2(360/span)-1.3))};else if(topo){layout.xaxis={visible:false,constrain:'domain'};layout.yaxis={visible:false,scaleanchor:'x',scaleratio:1}}else{layout.xaxis={title:'Longitude',constrain:'domain',tickformat:'.3f'};layout.yaxis={title:'Latitude',scaleanchor:'x',scaleratio:1/Math.cos(center.lat*Math.PI/180),tickformat:'.3f'}}return [traces,layout]}
-const maxHour=Math.max(1,...d.od.map(m=>Math.max(...m.flat())));let heatReady=false;let renderSerial=0;
+const maxHour=Math.max(1,...d.od.map(m=>Math.max(...m.flat())));let renderSerial=0;
 async function render() {
   const serial = ++renderSerial;
   const m = matrix();
@@ -120,34 +120,7 @@ async function render() {
   }
   if ($('od-panel').hidden || serial !== renderSerial) return;
 
-  $('pairs').replaceChildren();
-  for (const pair of pairs.slice(0, 100)) {
-    const row = document.createElement('tr');
-    row.dataset.pair = '';
-    row.tabIndex = 0;
-    for (const value of [pair.u, pair.v, fmt(pair.q)]) row.insertCell().textContent = value;
-    row.addEventListener('click', () => choose(pair.u, pair.v));
-    row.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      choose(pair.u, pair.v);
-    });
-    $('pairs').append(row);
-  }
-  if (!pairs.length) {
-    const cell = $('pairs').insertRow().insertCell();
-    cell.colSpan = 3;
-    cell.textContent = 'No trips match the current filters.';
-  }
-  const o=Number($('origin').value),t=Number($('dest').value),shapes=[];if(o)shapes.push({type:'rect',x0:.5,x1:N+.5,y0:o-.5,y1:o+.5,line:{color:'#f59e0b',width:2},fillcolor:'rgba(0,0,0,0)'});if(t)shapes.push({type:'rect',x0:t-.5,x1:t+.5,y0:.5,y1:N+.5,line:{color:'#f59e0b',width:2},fillcolor:'rgba(0,0,0,0)'});
-  await Plotly.react('heatmap',[{type:'heatmap',z:m,x:ids,y:ids,zmin:0,zmax:$('hour').value==='daily'?Math.max(1,...daily.flat()):maxHour,colorscale:[[0,'#f7f9fb'],[.000001,'#d6e8fa'],[.2,'#80b7e8'],[1,'#08366e']],colorbar:{title:'Trips'},hovertemplate:'Origin %{y} → Destination %{x}<br>Trips: %{z:.2f}<extra></extra>'}],{...base,margin:{l:60,r:50,t:15,b:65},xaxis:{title:'Destination node',range:[.5,N+.5],constrain:'domain',tick0:5,dtick:5,showgrid:false},yaxis:{title:'Origin node',range:[N+.5,.5],constrain:'domain',tick0:5,dtick:5,showgrid:false,scaleanchor:'x',scaleratio:1},shapes,uirevision:'heat'},config);
-  if (!heatReady) {
-    $('heatmap').on('plotly_click', event => {
-      const point = event.points[0];
-      choose(point.y, point.x);
-    });
-    heatReady = true;
-  }
+  await renderOdDemand(m, pairs);
 }
 for(const k of ['hour','origin','dest','top','view','physical','weights'])$(k).onchange=()=>render();$('reset').onclick=()=>{$('origin').value='';$('dest').value='';render()};
 let hourlyPlot;

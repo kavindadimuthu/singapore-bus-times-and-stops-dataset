@@ -51,8 +51,13 @@ button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px s
 .tabs{display:flex;gap:2px;min-width:0;overflow-x:auto;margin:0}
 .tabs button{white-space:nowrap;min-height:30px;border:0;border-radius:5px 5px 0 0;border-bottom:2px solid transparent;background:transparent;padding:3px 8px;font-weight:600}
 .tabs button[aria-selected="true"]{color:var(--teal);border-bottom-color:var(--teal);background:#e3f3f0}
+.tabs button:focus-visible{outline-offset:-3px}
 .plots{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:6px}
 .plot{width:100%;height:clamp(340px,54vh,620px)}
+#od-panel{--od-size:clamp(300px,calc(100dvh - 195px),660px);grid-template-columns:minmax(0,min(62%,calc(var(--od-size) + 30px))) minmax(0,1fr)}
+.od-heatmap-panel{overflow:hidden}
+#heatmap{height:var(--od-size);max-height:calc(100cqw - 10px)}
+#od-panel .scroll{max-height:var(--od-size)}
 #network-panel{display:flex;flex-direction:column;padding:4px}
 #network{flex:1 0 250px;min-height:250px;height:auto}
 #network-panel>p:last-child{margin:1px 4px 0;font-size:12px}
@@ -63,7 +68,7 @@ th{position:sticky;top:0;background:#ecf2f7;color:#344e64}
 td:last-child,th:last-child{text-align:right}
 #pairs tr[data-pair]{cursor:pointer}
 #pairs tr[data-pair]:hover,#pairs tr[data-pair]:focus{background:#e3f3f0}
-@container(max-width:740px){.plots{grid-template-columns:1fr}}
+@container(max-width:740px){.plots,#od-panel{grid-template-columns:1fr}.od-heatmap-panel #heatmap{width:min(100%,calc(var(--od-size) + 14px));margin-inline:auto}}
 @media(max-width:760px){.workspace{grid-template-columns:minmax(0,1fr)}.filter-sidebar{position:static;max-height:none}.filter-sidebar .controls{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-sidebar select,.filter-sidebar button{min-height:34px}.map-options .check{min-height:26px}}
 @media(max-width:760px){header .wrap{flex-direction:column;align-items:stretch;gap:7px}.stats{grid-template-columns:repeat(5,minmax(0,1fr));justify-content:stretch}.stat b{font-size:16px}}
 @media(max-width:480px){.stats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:6px}.stat:nth-child(4){border-inline-start:0;padding-inline-start:0}.controls>label:not(.check){flex:1 1 105px}.plot{height:370px}.tabs{flex-wrap:wrap}.tabs button{font-size:12px;padding-inline:6px}}
@@ -113,8 +118,8 @@ td:last-child,th:last-child{text-align:right}
     <p>Hover over stops, links or demand arrows for details. Network lines are schematic. The street basemap requires internet.</p>
   </section>
   <section class="plots" role="tabpanel" id="od-panel" aria-labelledby="od-tab" tabindex="0" hidden>
-    <div class="panel"><h2>Origin–destination heatmap</h2><p>Rows are origins. Columns are destinations. Select a cell to focus on that pair.</p><div class="plot" id="heatmap"></div></div>
-    <div class="panel"><h2>Highest-demand pairs</h2><p>Up to 100 pairs with positive demand that match the filters.</p><div class="scroll"><table><thead><tr><th>Origin</th><th>Destination</th><th>Average passenger trips</th></tr></thead><tbody id="pairs"></tbody></table></div></div>
+    <div class="panel od-heatmap-panel"><h2>Origin–destination heatmap</h2><p>Rows are origins. Columns are destinations. Select a cell.</p><div class="plot" id="heatmap"></div></div>
+    <div class="panel"><h2 id="od-pairs-title">Highest-demand pairs</h2><p id="od-pairs-note">Up to 100 pairs with positive demand that match the filters.</p><div class="scroll"><table><thead><tr><th>Origin</th><th>Destination</th><th>Average passenger trips</th></tr></thead><tbody id="pairs"></tbody></table></div></div>
   </section>
   <section class="plots" role="tabpanel" id="profile-panel" aria-labelledby="profile-tab" tabindex="0" hidden>
     <div class="panel"><h2>Hourly demand and zero-demand pairs</h2><p>Select an hour in the chart to change the demand period.</p><div class="plot" id="hourly"></div></div>
@@ -148,7 +153,7 @@ filterToggle.addEventListener('click', async () => {
   await render();
   const activePanel = document.querySelector('[role="tabpanel"]:not([hidden])');
   for (const plot of activePanel.querySelectorAll('.js-plotly-plot')) {
-    Plotly.Plots.resize(plot);
+    if (plot.id !== 'heatmap') Plotly.Plots.resize(plot);
   }
 });
 
@@ -179,3 +184,87 @@ tabs.forEach((tab, index) => {
     activateTab(tabs[target], true);
   });
 });
+
+const heatmap = document.getElementById('heatmap');
+let heatmapBound = false;
+let heatmapSize;
+new ResizeObserver(() => {
+  const {clientWidth: width, clientHeight: height} = heatmap;
+  if (heatmapBound && width && height && heatmapSize !== width + 'x' + height) render();
+}).observe(heatmap);
+
+async function renderOdDemand(matrix, pairs) {
+  const origin = Number($('origin').value);
+  const destination = Number($('dest').value);
+  const selected = origin && destination;
+  const table = $('pairs');
+  table.replaceChildren();
+  $('od-pairs-title').textContent = selected ? 'Selected OD pair' : 'Highest-demand pairs';
+  $('od-pairs-note').textContent = selected
+    ? origin === destination ? 'Trips within the same logical node are excluded.' : 'Average passenger trips in the selected period.'
+    : 'Up to 100 pairs with positive demand that match the filters.';
+
+  if (selected) {
+    const row = table.insertRow();
+    for (const value of [origin, destination, origin === destination ? '—' : fmt(matrix[origin - 1][destination - 1])]) {
+      row.insertCell().textContent = value;
+    }
+  } else {
+    for (const pair of pairs.slice(0, 100)) {
+      const row = table.insertRow();
+      row.dataset.pair = '';
+      row.tabIndex = 0;
+      for (const value of [pair.u, pair.v, fmt(pair.q)]) row.insertCell().textContent = value;
+      row.addEventListener('click', () => choose(pair.u, pair.v));
+      row.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        choose(pair.u, pair.v);
+      });
+    }
+    if (!pairs.length) {
+      const cell = table.insertRow().insertCell();
+      cell.colSpan = 3;
+      cell.textContent = 'No trips match the current filters.';
+    }
+  }
+
+  const {clientWidth: width, clientHeight: height} = heatmap;
+  if (!width || !height) return;
+  heatmapSize = width + 'x' + height;
+  const shapes = origin || destination ? [{
+    type: 'rect',
+    x0: destination ? destination - .5 : .5,
+    x1: destination ? destination + .5 : N + .5,
+    y0: origin ? origin - .5 : .5,
+    y1: origin ? origin + .5 : N + .5,
+    line: {color: '#b45d07', width: 2}
+  }] : [];
+  const margin = {l: 42, r: 53, t: 10, b: 43};
+  const plotWidth = width - margin.l - margin.r;
+  const plotHeight = height - margin.t - margin.b;
+  const squareWidth = Math.min(plotWidth, plotHeight);
+  const xEnd = (1 + squareWidth / plotWidth) / 2;
+  const trace = {
+    type: 'heatmap', z: matrix, x: ids, y: ids, zmin: 0,
+    zmax: $('hour').value === 'daily' ? Math.max(1, ...daily.flat()) : maxHour,
+    colorscale: [[0, '#f7f9fb'], [.000001, '#d6e8fa'], [.2, '#80b7e8'], [1, '#08366e']],
+    colorbar: {title: {text: 'Trips', side: 'top'}, x: xEnd, xpad: 6, thickness: 12, outlinewidth: 0, len: Math.min(1, squareWidth / plotHeight)},
+    hovertemplate: 'Origin %{y} → Destination %{x}<br>Trips: %{z:.2f}<extra></extra>'
+  };
+  const axis = {constrain: 'domain', tick0: 5, dtick: 5, showgrid: false, zeroline: false};
+  const layout = {
+    ...base, width, height, autosize: false, margin, shapes,
+    xaxis: {...axis, title: 'Destination node', range: [.5, N + .5]},
+    yaxis: {...axis, title: 'Origin node', range: [N + .5, .5], scaleanchor: 'x', scaleratio: 1},
+    uirevision: 'heat'
+  };
+  await Plotly.react(heatmap, [trace], layout, {...config, responsive: false});
+  if (!heatmapBound) {
+    heatmap.on('plotly_click', event => {
+      const point = event.points[0];
+      choose(point.y, point.x);
+    });
+    heatmapBound = true;
+  }
+}
